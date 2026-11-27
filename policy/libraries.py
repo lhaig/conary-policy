@@ -291,7 +291,7 @@ class FixupMultilibPaths(policy.DestdirPolicy):
             '/lib':            '/%(lib)s',
             '%(prefix)s/lib':  '%(libdir)s',
         }
-        self.invariantsubtrees = self.dirmap.keys()
+        self.invariantsubtrees = list(self.dirmap.keys())
         policy.DestdirPolicy.__init__(self, *args, **keywords)
 
     def test(self):

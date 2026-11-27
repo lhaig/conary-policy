@@ -446,7 +446,7 @@ class NonLSBPaths(policy.EnforcementPolicy, _pathMap):
     }
 
     def doProcess(self, recipe):
-        self.invariantinclusions = self.candidates.keys()
+        self.invariantinclusions = list(self.candidates.keys())
         policy.EnforcementPolicy.doProcess(self, recipe)
 
     def doFile(self, path):

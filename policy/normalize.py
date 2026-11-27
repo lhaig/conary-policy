@@ -23,6 +23,7 @@ import filecmp
 import shutil
 
 from conary.lib import magic, util
+from conary.lib.sha1helper import toBytes, toStr
 from conary.build import policy, recipe
 from conary.local import database
 
@@ -57,6 +58,21 @@ def _findProgPath(prog, db, recipe):
             pass
 
     return progPath
+
+
+def _walk(top, func, arg):
+    """os.path.walk (gone in Python 3): call func(arg, dirname, names) for
+    top and every directory below it, descending into the names list as it
+    stands after func has run, and not through symlinked directories."""
+    try:
+        names = os.listdir(top)
+    except OSError:
+        return
+    func(arg, top, names)
+    for name in names:
+        path = os.path.join(top, name)
+        if os.path.isdir(path) and not os.path.islink(path):
+            _walk(path, func, arg)
 
 
 class NormalizeCompression(policy.DestdirPolicy):
@@ -229,28 +245,27 @@ class NormalizeManPages(policy.DestdirPolicy):
                 continue
             if mode & 0o777 != 0o644:
                 os.chmod(path, 0o644)
-            f = open(path, 'r+')
+            f = open(path, 'r+b')
             data = f.read()
             write = False
             try:
                 data.decode('utf-8')
-            except:
-                try:
-                    data = data.decode('iso-8859-1').encode('utf-8')
-                    write = True
-                except:
-                    self.error('unable to decode %s as utf-8 or iso-8859-1',
-                               path)
-            if data.find(self.destdir) != -1:
+            except UnicodeDecodeError:
+                # every byte string is valid iso-8859-1, so this cannot fail
+                data = data.decode('iso-8859-1').encode('utf-8')
+                write = True
+            destdir = toBytes(self.destdir)
+            if data.find(destdir) != -1:
                 write = True
                 # I think this is cheaper than using a regexp
-                data = data.replace('/'+self.destdir, '')
-                data = data.replace(self.destdir, '')
+                data = data.replace(b'/' + destdir, b'')
+                data = data.replace(destdir, b'')
 
             if write:
                 f.seek(0)
                 f.truncate(0)
                 f.write(data)
+            f.close()
 
 
     def _sosymlink(self, dirname, names):
@@ -259,7 +274,7 @@ class NormalizeManPages(policy.DestdirPolicy):
             path = dirname + os.sep + name
             if util.isregular(path):
                 # if only .so, change to symlink
-                f = open(path)
+                f = open(path, 'rb')
                 lines = f.readlines(512) # we really don't need the whole file
                 f.close()
 
@@ -280,7 +295,9 @@ class NormalizeManPages(policy.DestdirPolicy):
                     line = line.rstrip()
                     match = self.soexp.search(line)
                     if match:
-                        matchlist = match.group(1).split('/')
+                        # the target names a path, decode it as one
+                        soTarget = toStr(match.group(1))
+                        matchlist = soTarget.split('/')
                         l = len(matchlist)
                         if l == 1 or matchlist[l-2] == section:
                             # no directory specified, or in the same
@@ -289,10 +306,10 @@ class NormalizeManPages(policy.DestdirPolicy):
                             if (os.path.exists(targetpath) and
                                 os.path.isfile(targetpath)):
                                 self.info('replacing %s (%s) with symlink %s',
-                                          name, match.group(0),
-                                          os.path.basename(match.group(1)))
+                                          name, toStr(match.group(0)),
+                                          os.path.basename(soTarget))
                                 os.remove(path)
-                                os.symlink(os.path.basename(match.group(1)),
+                                os.symlink(os.path.basename(soTarget),
                                            path)
                         else:
                             # either the canonical .so manN/foo.N or an
@@ -304,7 +321,7 @@ class NormalizeManPages(policy.DestdirPolicy):
                             targetpath = os.sep.join((dirname, target))
                             if os.path.exists(targetpath):
                                 self.info('replacing %s (%s) with symlink %s',
-                                          name, match.group(0), target)
+                                          name, toStr(match.group(0)), target)
                                 os.remove(path)
                                 os.symlink(target, path)
 
@@ -346,8 +363,8 @@ class NormalizeManPages(policy.DestdirPolicy):
 
     def __init__(self, *args, **keywords):
         policy.DestdirPolicy.__init__(self, *args, **keywords)
-        self.soexp = re.compile(r'^\.so (.*\...*)$')
-        self.commentexp = re.compile(r'^\.\\"')
+        self.soexp = re.compile(br'^\.so (.*\...*)$')
+        self.commentexp = re.compile(br'^\.\\"')
         self.db = None
         self.gzip = None
         self.gunzip = None
@@ -368,15 +385,15 @@ class NormalizeManPages(policy.DestdirPolicy):
             manpath = self.macros.destdir + manpath
             self.destdir = self.macros['destdir'][1:] # without leading /
             # uncompress all man pages
-            os.path.walk(manpath, NormalizeManPages._uncompress, self)
+            _walk(manpath, NormalizeManPages._uncompress, self)
             # remove '/?%(destdir)s' and fix modes
-            os.path.walk(manpath, NormalizeManPages._touchup, self)
+            _walk(manpath, NormalizeManPages._touchup, self)
             # .so foo.n becomes a symlink to foo.n
-            os.path.walk(manpath, NormalizeManPages._sosymlink, self)
+            _walk(manpath, NormalizeManPages._sosymlink, self)
             # recompress all man pages
-            os.path.walk(manpath, NormalizeManPages._compress, self)
+            _walk(manpath, NormalizeManPages._compress, self)
             # change all symlinks to point to .gz (if they don't already)
-            os.path.walk(manpath, NormalizeManPages._gzsymlink, self)
+            _walk(manpath, NormalizeManPages._gzsymlink, self)
 
 
 class NormalizeInfoPages(policy.DestdirPolicy):
@@ -613,23 +630,26 @@ class NormalizeInitscriptContents(policy.DestdirPolicy):
                             (path, linkpath))
                     return
 
-        contents = open(fullpath).read()
+        with open(fullpath, 'rb') as f:
+            contents = f.read()
+        initdir = toBytes(m.initdir)
         modified = False
-        if ('/etc/rc.d/init.d' != m.initdir and
-            '/etc/rc.d/init.d' in contents):
-            contents = contents.replace('/etc/rc.d/init.d', m.initdir)
+        if (b'/etc/rc.d/init.d' != initdir and
+            b'/etc/rc.d/init.d' in contents):
+            contents = contents.replace(b'/etc/rc.d/init.d', initdir)
             modified = True
-        elif ('/etc/init.d' != m.initdir and
-              '/etc/init.d' in contents):
-            contents = contents.replace('/etc/init.d', m.initdir)
+        elif (b'/etc/init.d' != initdir and
+              b'/etc/init.d' in contents):
+            contents = contents.replace(b'/etc/init.d', initdir)
             modified = True
 
-        if '%(initdir)s/functions' %m in contents:
+        if toBytes('%(initdir)s/functions' %m) in contents:
             self.recipe.Requires('file: %(initdir)s/functions',
                                  util.literalRegex(path))
 
         if modified:
-            open(fullpath, 'w').write(contents)
+            with open(fullpath, 'wb') as f:
+                f.write(contents)
 
 
 class NormalizeAppDefaults(policy.DestdirPolicy):
@@ -824,9 +844,9 @@ class NormalizeInterpreterPaths(policy.DestdirPolicy):
         mode = os.lstat(path)[stat.ST_MODE]
         # we need to be able to write the file
         os.chmod(path, mode | 0o600)
-        f = open(path, 'r+')
+        f = open(path, 'r+b')
         l = f.readlines()
-        l[0] = newline
+        l[0] = toBytes(newline)
         f.seek(0)
         f.truncate(0)# we may have shrunk the file, avoid garbage
         f.writelines(l)
@@ -874,14 +894,14 @@ class NormalizePamConfig(policy.DestdirPolicy):
             return
         if not (mode & 0o200):
             os.chmod(d, mode | 0o200)
-        f = open(d, 'r+')
+        f = open(d, 'r+b')
         l = f.readlines()
-        l = [x.replace('/lib/security/$ISA/', '') for x in l]
-        stackRe = re.compile('(.*)required.*pam_stack.so.*service=(.*)')
+        l = [x.replace(b'/lib/security/$ISA/', b'') for x in l]
+        stackRe = re.compile(br'(.*)required.*pam_stack.so.*service=(.*)')
         def removeStack(line):
             m = stackRe.match(line)
             if m:
-                return '%s include %s\n'%(m.group(1), m.group(2))
+                return b'%s include %s\n' % (m.group(1), m.group(2))
             return line
         l = [removeStack(x) for x in l]
         f.seek(0)
@@ -984,9 +1004,9 @@ class NormalizePythonInterpreterVersion(policy.DestdirPolicy):
 
             # we need to be able to write the file
             os.chmod(d, mode | 0o600)
-            f = open(d, 'r+')
+            f = open(d, 'r+b')
             l = f.readlines()
-            l[0] = l[0].replace(interp, normalized)
+            l[0] = l[0].replace(toBytes(interp), toBytes(normalized))
             # we may have shrunk the file, avoid garbage
             f.seek(0)
             f.truncate(0)

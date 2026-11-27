@@ -633,7 +633,7 @@ class _enforceLogRequirements(policy.EnforcementPolicy):
                 # do this before checking for startStanzas so that if
                 # the start and stop regexp are the same, you return
                 # the lines of the file segmented by that regexp
-                for handler in openStanzas.keys(): # not iterkeys()
+                for handler in list(openStanzas.keys()): # popped inside
                     openStanzaLines[handler].append(line)
                     stopRe, startGroups = openStanzas[handler]
                     match = stopRe.match(line)
