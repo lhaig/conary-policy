@@ -175,10 +175,10 @@ class Strip(policy.DestdirPolicy):
             oldmode = None
             fullpath = self.dm.destdir+path
             mode = os.lstat(fullpath)[stat.ST_MODE]
-            if mode & 0600 != 0600:
+            if mode & 0o600 != 0o600:
                 # need to be able to read and write the file to strip it
                 oldmode = mode
-                os.chmod(fullpath, mode|0600)
+                os.chmod(fullpath, mode|0o600)
             if self.debuginfo and m.name == 'ELF' and not path.endswith('.o'):
 
                 dir=os.path.dirname(path)
@@ -236,8 +236,8 @@ class Strip(policy.DestdirPolicy):
                     shutil.copy2(builddirpath, targetfile)
                     # these files only need to be readable; avoid warnings
                     # about group-writeable files, etc.
-                    os.chmod(targetfile, 0644)
-                except IOError, msg:
+                    os.chmod(targetfile, 0o644)
+                except IOError as msg:
                     if msg.errno == errno.ENOENT:
                         pass
                     else:

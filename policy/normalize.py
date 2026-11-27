@@ -97,7 +97,7 @@ class NormalizeCompression(policy.DestdirPolicy):
         '%(infodir)s/',
     ]
     invariantinclusions = [
-        ('.*\.(gz|bz2)', None, stat.S_IFDIR),
+        (r'.*\.(gz|bz2)', None, stat.S_IFDIR),
     ]
     db = None
     gzip = None
@@ -219,17 +219,17 @@ class NormalizeManPages(policy.DestdirPolicy):
         remove destdir, fix up modes, ensure that it is legal UTF-8
         """
         mode = os.lstat(dirname)[stat.ST_MODE]
-        if mode & 0777 != 0755:
-            os.chmod(dirname, 0755)
+        if mode & 0o777 != 0o755:
+            os.chmod(dirname, 0o755)
         for name in names:
             path = dirname + os.sep + name
             mode = os.lstat(path)[stat.ST_MODE]
             # avoid things like symlinks
             if not stat.S_ISREG(mode):
                 continue
-            if mode & 0777 != 0644:
-                os.chmod(path, 0644)
-            f = file(path, 'r+')
+            if mode & 0o777 != 0o644:
+                os.chmod(path, 0o644)
+            f = open(path, 'r+')
             data = f.read()
             write = False
             try:
@@ -259,7 +259,7 @@ class NormalizeManPages(policy.DestdirPolicy):
             path = dirname + os.sep + name
             if util.isregular(path):
                 # if only .so, change to symlink
-                f = file(path)
+                f = open(path)
                 lines = f.readlines(512) # we really don't need the whole file
                 f.close()
 
@@ -589,7 +589,7 @@ class NormalizeInitscriptContents(policy.DestdirPolicy):
     )
     processUnmodified = False
     invariantsubtrees = [ '%(initdir)s' ]
-    invariantinclusions = [ ('.*', 0400, stat.S_IFDIR), ]
+    invariantinclusions = [ ('.*', 0o400, stat.S_IFDIR), ]
 
     def doFile(self, path):
         if hasattr(self.recipe, '_getCapsulePathsForFile'):
@@ -613,7 +613,7 @@ class NormalizeInitscriptContents(policy.DestdirPolicy):
                             (path, linkpath))
                     return
 
-        contents = file(fullpath).read()
+        contents = open(fullpath).read()
         modified = False
         if ('/etc/rc.d/init.d' != m.initdir and
             '/etc/rc.d/init.d' in contents):
@@ -629,7 +629,7 @@ class NormalizeInitscriptContents(policy.DestdirPolicy):
                                  util.literalRegex(path))
 
         if modified:
-            file(fullpath, 'w').write(contents)
+            open(fullpath, 'w').write(contents)
 
 
 class NormalizeAppDefaults(policy.DestdirPolicy):
@@ -723,7 +723,7 @@ class NormalizeInterpreterPaths(policy.DestdirPolicy):
         d = util.joinPaths(destdir, path)
         
         mode = os.lstat(d)[stat.ST_MODE]
-        if not mode & 0111:
+        if not mode & 0o111:
             # we care about interpreter paths only in executable scripts
             return
         m = self.recipe.magic[path]
@@ -823,8 +823,8 @@ class NormalizeInterpreterPaths(policy.DestdirPolicy):
     def _changeInterpLine(self, path, newline):
         mode = os.lstat(path)[stat.ST_MODE]
         # we need to be able to write the file
-        os.chmod(path, mode | 0600)
-        f = file(path, 'r+')
+        os.chmod(path, mode | 0o600)
+        f = open(path, 'r+')
         l = f.readlines()
         l[0] = newline
         f.seek(0)
@@ -872,9 +872,9 @@ class NormalizePamConfig(policy.DestdirPolicy):
             # we'll process whatever this is pointing to whenever we
             # get there.
             return
-        if not (mode & 0200):
-            os.chmod(d, mode | 0200)
-        f = file(d, 'r+')
+        if not (mode & 0o200):
+            os.chmod(d, mode | 0o200)
+        f = open(d, 'r+')
         l = f.readlines()
         l = [x.replace('/lib/security/$ISA/', '') for x in l]
         stackRe = re.compile('(.*)required.*pam_stack.so.*service=(.*)')
@@ -969,7 +969,7 @@ class NormalizePythonInterpreterVersion(policy.DestdirPolicy):
                 normalized = self.versionMap[interp]
             elif not self._isNormalizedInterpreter(interp):
                 # normalization
-                if self.interpMap.has_key(interp):
+                if interp in self.interpMap:
                     normalized = self.interpMap[interp]
                 else:
                     normalized = self._normalize(interp)
@@ -983,8 +983,8 @@ class NormalizePythonInterpreterVersion(policy.DestdirPolicy):
                 return
 
             # we need to be able to write the file
-            os.chmod(d, mode | 0600)
-            f = file(d, 'r+')
+            os.chmod(d, mode | 0o600)
+            f = open(d, 'r+')
             l = f.readlines()
             l[0] = l[0].replace(interp, normalized)
             # we may have shrunk the file, avoid garbage
@@ -1045,7 +1045,7 @@ class NormalizePythonInterpreterVersion(policy.DestdirPolicy):
 
 class NormalizePythonEggs(policy.DestdirPolicy):
     invariantinclusions = [
-        ('.*/python[^/]*/site-packages/.*\.egg', stat.S_IFREG),
+        (r'.*/python[^/]*/site-packages/.*\.egg', stat.S_IFREG),
     ]
 
     requires = (

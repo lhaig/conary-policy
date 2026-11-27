@@ -32,7 +32,7 @@ else:
     _basePluggableRequires = object
 
 class EggRequires(_basePluggableRequires):
-    """
+    r"""
     NAME
     ====
 

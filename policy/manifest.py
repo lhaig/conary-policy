@@ -109,7 +109,7 @@ class ParseManifest(policy.PackagePolicy):
             else:
                 # XXX is this right?
                 target = fields[1].strip()
-                if int(perms, 0) & 06000:
+                if int(perms, 0) & 0o6000:
                     self.recipe.setModes(int(perms, 0),
                                          util.literalRegex(target))
                 if owner != 'root' or group != 'root':

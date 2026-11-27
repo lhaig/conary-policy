@@ -74,7 +74,7 @@ class NonBinariesInBindirs(policy.EnforcementPolicy):
                 return
         d = self.macros['destdir']
         mode = os.lstat(util.joinPaths(d, filename))[stat.ST_MODE]
-        if not mode & 0111:
+        if not mode & 0o111:
             self.error(
                 "%s has mode 0%o with no executable permission in bindir",
                 filename, mode)
@@ -236,7 +236,7 @@ class BadInterpreterPaths(policy.EnforcementPolicy):
 
         d = self.macros['destdir']
         mode = os.lstat(util.joinPaths(d, path))[stat.ST_MODE]
-        if not mode & 0111:
+        if not mode & 0o111:
             # we care about interpreter paths only in executable scripts
             return
         m = self.recipe.magic[path]
@@ -363,7 +363,7 @@ class CheckDesktopFiles(policy.EnforcementPolicy):
     def checkIcon(self, filename):
         fullname = self.macros.destdir + '/' + filename
         iconfiles = [x.split('=', 1)[1].strip()
-                     for x in file(fullname).readlines()
+                     for x in open(fullname).readlines()
                      if x.startswith('Icon=')]
         for iconfilename in iconfiles:
             # if the .desktop file says "Icon=", ignore it
@@ -438,7 +438,7 @@ class RequireChkconfig(policy.EnforcementPolicy):
         fullpath = util.joinPaths(d, path)
         if not (os.path.isfile(fullpath) and util.isregular(fullpath)):
             return
-        f = file(fullpath)
+        f = open(fullpath)
         lines = f.readlines()
         f.close()
         foundChkconfig = False

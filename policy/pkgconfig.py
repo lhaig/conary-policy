@@ -137,7 +137,7 @@ class PkgConfigRequires(_basePluggableRequires):
         variableLineRe = re.compile('^[a-zA-Z0-9]+=')
         filesRequired = []
 
-        pcContents = [x.strip() for x in file(fullpath).readlines()]
+        pcContents = [x.strip() for x in open(fullpath).readlines()]
         for pcLine in pcContents:
             # interpolate variables: assume variables are interpreted
             # line-by-line while processing

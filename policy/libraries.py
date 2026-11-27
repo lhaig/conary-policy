@@ -157,7 +157,7 @@ class WarnScriptSharedLibrary(policy.EnforcementPolicy):
     def doFile(self, path):
         fullpath = self.rootdir + path
         relpath = path[1:]
-        if 'ld.so.conf' in file(fullpath, 'r').read():
+        if 'ld.so.conf' in open(fullpath, 'r').read():
             self.error('Capsule script %s mentions ld.so.conf\n'
                        'Directories containing shared libraries:'
                        " r.SharedLibrary(subtrees='/path/to/directory')\n"
@@ -283,7 +283,7 @@ class FixupMultilibPaths(policy.DestdirPolicy):
     processUnmodified = False
     invariantexceptions = [ '(%(debuglibdir)s|%(debugsrcdir)s)/', ] # CNP-201
     invariantinclusions = [
-        '.*\.(so\..*|so|a)$',
+        r'.*\.(so\..*|so|a)$',
     ]
 
     def __init__(self, *args, **keywords):
@@ -436,11 +436,11 @@ class ExecutableLibraries(policy.DestdirPolicy):
         if not util.isregular(fullpath):
             return
         mode = os.lstat(fullpath)[stat.ST_MODE]
-        if mode & 0111:
+        if mode & 0o111:
             # has some executable bit set
             return
         self.warn('non-executable library %s, changing to mode 0755', path)
-        os.chmod(fullpath, 0755)
+        os.chmod(fullpath, 0o755)
 
 
 class CheckSonames(policy.EnforcementPolicy):

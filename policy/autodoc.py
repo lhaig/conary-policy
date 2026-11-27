@@ -107,6 +107,6 @@ class AutoDoc(policy.DestdirPolicy):
             return
         util.mkdirChain(os.path.dirname(dest))
         shutil.copy2(source, dest)
-        os.chmod(dest, 0644)
+        os.chmod(dest, 0o644)
         # this file should not be counted as making package non-empty
         self.recipe._autoCreatedFileCount += 1

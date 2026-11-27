@@ -71,7 +71,7 @@ class XinetdConfigRequires(_basePluggableRequires):
     def addPluggableRequirements(self, path, fullpath, pkgFiles, macros):
 
         # parse file
-        fContents = [x.strip() for x in file(fullpath).readlines()]
+        fContents = [x.strip() for x in open(fullpath).readlines()]
         # Although the line says "disable", we use "enabled", so that if the
         # line is not present at all we don't generate the dep
         enabled = None

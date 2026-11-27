@@ -83,7 +83,7 @@ class PHPRequires(_basePluggableRequires):
         marker = '<?php'
         try:
             f = open(fullPath)
-        except IOError, err:
+        except IOError as err:
             if err.errno == errno.ENOENT:
                 # No such file, probably because it is a dead symlink.
                 return False

@@ -55,13 +55,13 @@ class ReadableDocs(policy.DestdirPolicy):
         d = self.macros['destdir']
         fullpath = util.joinPaths(d, path)
         mode = os.lstat(fullpath)[stat.ST_MODE]
-        if not mode & 0004:
-            mode |= 0044
-            isExec = mode & 0111
+        if not mode & 0o004:
+            mode |= 0o044
+            isExec = mode & 0o111
             if isExec:
-                mode |= 0011
+                mode |= 0o011
             self.warn('documentation file %s not group and world readable,'
-                      ' changing to mode 0%o', path, mode & 07777)
+                      ' changing to mode 0%o', path, mode & 0o7777)
             os.chmod(fullpath, mode)
 
 
@@ -108,13 +108,13 @@ class WarnWriteable(policy.EnforcementPolicy):
             return
         mode = os.lstat(fullpath)[stat.ST_MODE]
         group = self.recipe.autopkg.pathMap[filename].inode.group()
-        if mode & 02 or (mode & 020 and group != 'root'):
+        if mode & 0o2 or (mode & 0o20 and group != 'root'):
             if stat.S_ISDIR(mode):
                 type = "directory"
             else:
                 type = "file"
             self.warn('Possibly inappropriately writeable permission'
-                      ' 0%o for %s %s', mode & 0777, type, filename)
+                      ' 0%o for %s %s', mode & 0o777, type, filename)
 
 
 class WorldWriteableExecutables(policy.EnforcementPolicy):
@@ -149,7 +149,7 @@ class WorldWriteableExecutables(policy.EnforcementPolicy):
 
         d = self.macros['destdir']
         mode = os.lstat(util.joinPaths(d, path))[stat.ST_MODE]
-        if mode & 0111 and mode & 02 and not stat.S_ISLNK(mode):
+        if mode & 0o111 and mode & 0o2 and not stat.S_ISLNK(mode):
             self.error(
                 "%s has executable mode 0%o with world-writeable permission",
                 path, mode)
@@ -191,10 +191,10 @@ class IgnoredSetuid(policy.EnforcementPolicy):
         pathMap = self.recipe.autopkg.pathMap
         if path not in pathMap:
             return
-        if mode & 06000 and not pathMap[path].inode.perms() & 06000:
+        if mode & 0o6000 and not pathMap[path].inode.perms() & 0o6000:
             if stat.S_ISDIR(mode):
                 type = "directory"
             else:
                 type = "file"
             self.warn('%s %s has unpackaged set{u,g}id mode 0%o in filesystem',
-                      type, path, mode&06777)
+                      type, path, mode&0o6777)

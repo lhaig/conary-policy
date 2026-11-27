@@ -112,7 +112,7 @@ class VersionConflicts(_ImageGroupEnforcementPolicy):
     def postProcess(self):
         if self.conflicts:
             allTroves = set()
-            for id, paths in self.conflicts.iteritems():
+            for id, paths in self.conflicts.items():
                 errorMessage = \
                         "Multiple versions of %s from %s were found:\n\n" % id
                 for path in paths:

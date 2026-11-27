@@ -406,7 +406,7 @@ class EnforcePythonBuildRequirements(_enforceBuildRequirements):
 
 
 class EnforceJavaBuildRequirements(_enforceBuildRequirements):
-    """
+    r"""
     NAME
     ====
 
@@ -654,7 +654,7 @@ class _enforceLogRequirements(policy.EnforcementPolicy):
                         openStanzaLines[handler] = [line]
 
             # handle any open stanzas after reading the file
-            for handler in openStanzas.iterkeys():
+            for handler in openStanzas.keys():
                 stopRe, startGroups = openStanzas[handler]
                 handler(startGroups, None, openStanzaLines[handler], fullpath)
 
@@ -662,7 +662,7 @@ class _enforceLogRequirements(policy.EnforcementPolicy):
         # iterator to avoid reading in the whole file at once;
         # nested iterators to avoid matching regexp twice
         foundPaths = set(path for path in iterConfigStanzas(
-                            file(fullpath), fullpath)
+                            open(fullpath), fullpath)
                          if path not in self.pathExceptions)
 
         # now remove false positives using the greylist
@@ -743,7 +743,7 @@ class EnforceConfigLogBuildRequirements(_enforceLogRequirements):
     """
 
     filetree = policy.BUILDDIR
-    invariantinclusions = [ (r'.*/config\.log', 0400, stat.S_IFDIR), ]
+    invariantinclusions = [ (r'.*/config\.log', 0o400, stat.S_IFDIR), ]
 
     greylist = [
         # config.log string, ((filename, regexp), ...)
@@ -858,7 +858,7 @@ class EnforceConfigLogBuildRequirements(_enforceLogRequirements):
                 for otherFile, testRe in self.greydict[foundPath]:
                     otherFile = fullpath.replace('config.log', otherFile)
                     if not foundMatch and os.path.exists(otherFile):
-                        otherFile = file(otherFile)
+                        otherFile = open(otherFile)
                         if [line for line in otherFile if testRe.match(line)]:
                             foundMatch = True
                 if foundMatch:
@@ -899,7 +899,7 @@ class EnforceCMakeCacheBuildRequirements(_enforceLogRequirements):
     """
 
     filetree = policy.BUILDDIR
-    invariantinclusions = [ (r'.*/CMakeCache\.txt', 0400, stat.S_IFDIR), ]
+    invariantinclusions = [ (r'.*/CMakeCache\.txt', 0o400, stat.S_IFDIR), ]
 
     foundRe = re.compile('^[^ ]+:FILEPATH=(/[^ ]+)$')
 
@@ -1083,13 +1083,13 @@ class EnforceStaticLibBuildRequirements(_warnBuildRequirements):
             else:
                 sharedLibraryRequires.add('lib%s' %soname)
         troveLibraries = set()
-        for path in pathMap.iterkeys():
+        for path in pathMap.keys():
             basename = os.path.basename(path)
             if basename.startswith('lib') and basename.find('.') >= 0:
                 troveLibraries.add(basename[3:].split('.')[0])
 
         self.recipe.synchronizeLogs()
-        f = file(self.recipe.getSubscribeLogPath())
+        f = open(self.recipe.getSubscribeLogPath())
 
         libRe = re.compile('^-l[a-zA-Z]+$')
         libDirRe = re.compile('^-L/..*$')
@@ -1161,7 +1161,7 @@ class EnforceStaticLibBuildRequirements(_warnBuildRequirements):
                         continue
 
                     foundLibs = set()
-                    for libDirRoot, libDir in libDirs.iteritems():
+                    for libDirRoot, libDir in libDirs.items():
                         for ext in ('a', 'so'):
                             # If there is no .a, look for the .so in case
                             # no shared library dependency is found from
@@ -1280,7 +1280,7 @@ class EnforceLocalizationBuildRequirements(_warnBuildRequirements):
     # processUnmodified doesn't apply at all because this policy
     # does not walk packages
     filetree = policy.BUILDDIR
-    invariantinclusions = [ (r'.*/POTFILES\.in', 0400, stat.S_IFDIR), ]
+    invariantinclusions = [ (r'.*/POTFILES\.in', 0o400, stat.S_IFDIR), ]
     intltools = set(('gettext:runtime', 'intltool:runtime'))
     runOnce = False
 

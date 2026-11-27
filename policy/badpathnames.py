@@ -485,7 +485,7 @@ class PythonEggs(policy.EnforcementPolicy):
     """
     processUnmodified = False
     invariantinclusions = [
-        ('.*/python[^/]*/site-packages/.*\.egg', stat.S_IFREG),
+        (r'.*/python[^/]*/site-packages/.*\.egg', stat.S_IFREG),
     ]
 
     def doFile(self, path):

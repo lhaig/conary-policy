@@ -20,7 +20,7 @@ from conary.build import policy, recipe
 
 
 class RemoveNonPackageFiles(policy.DestdirPolicy):
-    """
+    r"""
     NAME
     ====
 

@@ -73,7 +73,7 @@ class HttpdConfigRequires(_basePluggableRequires):
         # test stripped lines to ignore all leading and trailing whitespace
         # so that indented comments and lines with only whitespace are
         # not counted as having configuration information in them
-        conflines = [y for y in (x.strip() for x in file(fullpath).readlines())
+        conflines = [y for y in (x.strip() for x in open(fullpath).readlines())
                      if y and not y.startswith('#')]
         if not conflines:
             # All lines are blank or commented
