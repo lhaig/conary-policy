@@ -19,7 +19,7 @@ import os
 import re
 import stat
 
-from conary.lib import magic, util
+from conary.lib import magic, sha1helper, util
 from conary.build import policy, recipe
 
 
@@ -85,9 +85,17 @@ class NonUTF8Filenames(policy.EnforcementPolicy):
             if self.recipe._getCapsulePathsForFile(path):
                 return
         try:
-            path.decode('utf-8')
-        except UnicodeDecodeError:
-            self.error('path "%s" is not valid UTF-8', path)
+            path.encode('utf-8')
+        except UnicodeEncodeError:
+            # paths are str via os.fsdecode (surrogateescape): undecodable
+            # bytes are lone surrogates.  Log an ascii-safe form.
+            try:
+                printable = sha1helper.toBytes(path).decode(
+                    'utf-8', 'backslashreplace')
+            except UnicodeEncodeError:
+                printable = path.encode('utf-8', 'backslashreplace').decode(
+                    'ascii')
+            self.error('path "%s" is not valid UTF-8', printable)
 
 
 class NonMultilibComponent(policy.EnforcementPolicy):
