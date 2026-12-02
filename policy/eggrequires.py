@@ -15,8 +15,10 @@
 #
 
 
+import importlib
 import itertools
 import os
+import re
 
 from conary.build import packagepolicy
 from conary.deps import deps
@@ -30,6 +32,57 @@ else:
     # Older Conary. Make the class inherit from object; this policy
     # will then be ignored.
     _basePluggableRequires = object
+
+def _safeName(name):
+    # same normalisation as pkg_resources.safe_name; case is kept
+    return re.sub('[^A-Za-z0-9.]+', '-', name)
+
+
+def parseEggRequires(text, warn=None):
+    """
+    Parse the text of an egg-info requires.txt into (mandatory, optional)
+    lists of project names, like pkg_resources' dist.requires() and
+    dist.requires(dist.extras) did.
+
+    Requirements before the first section header are mandatory. Those in
+    [extra] sections are optional (minus any also mandatory). A
+    [:marker] section is evaluated against the running interpreter and
+    merged into the mandatory list; [extra:marker] likewise but stays
+    optional. Inline "; marker" suffixes are not evaluated, as before.
+    Unparseable lines are warned about and skipped.
+    """
+    from packaging.markers import InvalidMarker, Marker
+    from packaging.requirements import InvalidRequirement, Requirement
+
+    mandatory = []
+    optional = []
+    target = mandatory
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('[') and line.endswith(']'):
+            extra, _, marker = line[1:-1].partition(':')
+            target = optional if extra.strip() else mandatory
+            if marker.strip():
+                try:
+                    if not Marker(marker.strip()).evaluate():
+                        target = []
+                except InvalidMarker:
+                    if warn:
+                        warn('invalid marker in requires.txt: %s', line)
+                    target = []
+            continue
+        try:
+            name = Requirement(line).name
+        except InvalidRequirement:
+            if warn:
+                warn('invalid requirement in requires.txt: %s', line)
+            continue
+        target.append(_safeName(name))
+    optional = [x for x in optional if x not in mandatory]
+    return mandatory, optional
+
 
 class EggRequires(_basePluggableRequires):
     r"""
@@ -92,31 +145,22 @@ class EggRequires(_basePluggableRequires):
 
     def _parseEggRequires(self, path, fullpath):
         if not self._checkedForPythonSetupTools:
-            if not self._checkForPythonSetupTools(path):
-                try:
-                    import pkg_resources
-                except ImportError:
-                    self.pkg_resources = None
-                    return [], []
-            else:
-                import pkg_resources
-            self.pkg_resources = pkg_resources
+            # The recipe check only reports a missing buildRequires; parsing
+            # needs the packaging module, not setuptools.
+            self._checkForPythonSetupTools(path)
             self._checkedForPythonSetupTools = True
-        elif self.pkg_resources is None:
-            # we checked and could not import pkg_resources
+            try:
+                importlib.import_module('packaging.requirements')
+                self._havePackaging = True
+            except ImportError:
+                self._havePackaging = False
+                self.warn('cannot import packaging; not inspecting %s',
+                          fullpath)
+        if not self._havePackaging:
             return [], []
-        eggDir = os.path.dirname(fullpath)
-        baseDir = os.path.dirname(eggDir)
-        metadata = self.pkg_resources.PathMetadata(baseDir, eggDir)
-        distName = os.path.splitext(os.path.basename(eggDir))[0]
-        dist = self.pkg_resources.Distribution(baseDir,
-                                project_name = distName, metadata = metadata)
-
-
-        mandatoryReqs = [x.project_name for x in dist.requires()]
-        allReqs = [x.project_name for x in dist.requires(dist.extras)]
-        optionalReqs = [x for x in allReqs if x not in mandatoryReqs]
-        return mandatoryReqs, optionalReqs
+        with open(fullpath, encoding='utf-8', errors='replace') as f:
+            text = f.read()
+        return parseEggRequires(text, warn=self.warn)
 
     def addPluggableRequirements(self, path, fullpath, pkgFiles, macros):
         mandatoryReqs, optionalReqs = self._parseEggRequires(path, fullpath)
