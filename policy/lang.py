@@ -16,7 +16,6 @@
 
 
 import re
-import types
 
 from conary.build import policy
 
@@ -95,7 +94,7 @@ class TagLocale(policy.PackagePolicy):
         if isinstance(localeExp, (list, tuple, set)):
             for localeInstance in localeExp:
                 self.addLocaleExpression(localeInstance)
-        elif isinstance(localeExp, types.StringTypes):
+        elif isinstance(localeExp, str):
             self.addLocaleExpression(localeExp)
         policy.PackagePolicy.updateArgs(self, *args, **keywords)
 

@@ -164,7 +164,7 @@ class PHPRequires(_basePluggableRequires):
                             "multiple troves. Add one of the following " \
                             "troves to the recipe's buildRequires to " \
                             "satisfy this dependency: ('%s')" % \
-                            (path, "', '".join(phpPkgList)))
+                            (path, "', '".join(sorted(phpPkgList))))
                     return False
 
     def addPluggableRequirements(self, path, fullpath, pkgFiles, macros):
